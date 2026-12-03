@@ -9,4 +9,5 @@ WORKDIR /app
 COPY --from=build /workspace/service.jar service.jar
 USER 10001:10001
 EXPOSE 8080
+HEALTHCHECK --interval=3s --timeout=3s --retries=30 CMD ["bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/8080"]
 ENTRYPOINT ["java", "-jar", "service.jar"]
