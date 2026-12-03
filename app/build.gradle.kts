@@ -1,9 +1,9 @@
 plugins {
-    kotlin("jvm")
-    kotlin("plugin.spring")
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.spring)
 
-    id("org.springframework.boot")
-    id("io.spring.dependency-management")
+    alias(libs.plugins.spring.boot)
+    alias(libs.plugins.spring.dependency.management)
 }
 group = "ru.seleznev"
 version = "0.0.1-SNAPSHOT"
@@ -20,20 +20,27 @@ repositories {
 }
 
 dependencies {
-    implementation("org.springframework.boot:spring-boot-starter-security")
-    implementation("org.springframework.boot:spring-boot-starter-webmvc")
-    implementation("org.jetbrains.kotlin:kotlin-reflect")
-    implementation("tools.jackson.module:jackson-module-kotlin")
-    testImplementation("org.springframework.boot:spring-boot-starter-security-test")
-    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
-    testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-}
+    implementation(project(":users"))
+    implementation(project(":catalog"))
+    implementation(project(":articles"))
 
-kotlin {
-    compilerOptions {
-        freeCompilerArgs.addAll("-Xjsr305=strict", "-Xannotation-default-target=param-property")
-    }
+    implementation(libs.spring.data.jpa)
+    implementation(libs.spring.security)
+    implementation(libs.spring.validation)
+    implementation(libs.spring.webmvc)
+    implementation(libs.kotlin.reflect)
+    implementation(libs.jackson.kotlin)
+    implementation(libs.spring.flyway)
+    implementation(libs.flyway.postgresql)
+    implementation(libs.springdoc.webmvc.ui)
+
+    runtimeOnly(libs.postgresql)
+
+    testImplementation(libs.spring.test.security)
+    testImplementation(libs.spring.test.webmvc)
+    testImplementation(libs.kotlin.junit5)
+
+    testRuntimeOnly(libs.junit.launcher)
 }
 
 tasks.withType<Test> {
