@@ -10,17 +10,19 @@ import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.stubbing.Answer
 import org.springframework.security.crypto.password.PasswordEncoder
-import ru.seleznev.users.services.repositories.UserRepository
-import ru.seleznev.users.domain.User
+import ru.seleznev.users.entities.UserEntity
 import ru.seleznev.users.exceptions.UsernameAlreadyExistsException
+import ru.seleznev.users.springdata.SpringDataUserRepository
 
 class UserServiceTest {
 
     private val repository = mock(
-        UserRepository::class.java,
+        SpringDataUserRepository::class.java,
         Answer { invocation ->
             if (invocation.method.name == "save") {
-                invocation.getArgument<User>(0).copy(id = 1L)
+                val entity = invocation.getArgument<UserEntity>(0)
+                entity.id = 1L
+                entity
             } else {
                 Answers.RETURNS_DEFAULTS.answer(invocation)
             }

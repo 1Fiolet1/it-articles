@@ -1,8 +1,8 @@
 plugins {
-    kotlin("jvm")
-    kotlin("plugin.spring")
-    kotlin("plugin.jpa")
-    id("io.spring.dependency-management")
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.spring)
+    alias(libs.plugins.kotlin.jpa)
+    alias(libs.plugins.spring.dependency.management)
 }
 
 group = "ru.seleznev"
@@ -19,20 +19,21 @@ repositories {
 }
 
 dependencies {
-    implementation("org.springframework.boot:spring-boot-starter-data-jpa")
-    implementation("org.springframework.boot:spring-boot-starter-security")
-    implementation("org.springframework.boot:spring-boot-starter-validation")
-    implementation("org.springframework.boot:spring-boot-starter-webmvc")
-    implementation("org.jetbrains.kotlin:kotlin-reflect")
-    compileOnly("io.swagger.core.v3:swagger-annotations-jakarta:2.2.55")
+    implementation(libs.spring.data.jpa)
+    implementation(libs.spring.security)
+    implementation(libs.spring.validation)
+    implementation(libs.spring.webmvc)
+    implementation(libs.kotlin.reflect)
+    compileOnly(libs.swagger.annotations)
 
-    testImplementation(kotlin("test"))
-    testImplementation("org.mockito:mockito-core")
+    testImplementation(libs.kotlin.test)
+    testImplementation(libs.mockito)
 }
 
 dependencyManagement {
     imports {
-        mavenBom("org.springframework.boot:spring-boot-dependencies:4.1.1")
+        val bom = libs.spring.boot.bom.get()
+        mavenBom("${bom.module}:${bom.versionConstraint.requiredVersion}")
     }
 }
 

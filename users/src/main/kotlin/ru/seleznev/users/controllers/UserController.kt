@@ -11,14 +11,13 @@ import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import ru.seleznev.users.dto.RegisterUserRequest
 import ru.seleznev.users.dto.UserResponse
-import ru.seleznev.users.mappers.UserMapper
+import ru.seleznev.users.mappers.toResponse
 import ru.seleznev.users.services.UserService
 
 @RestController
 @RequestMapping("/api/users")
 class UserController(
     private val userService: UserService,
-    private val userMapper: UserMapper,
 ) {
 
     @PostMapping("/register")
@@ -29,6 +28,6 @@ class UserController(
     @ApiResponse(responseCode = "409", description = "Имя пользователя уже занято")
     fun register(@Valid @RequestBody request: RegisterUserRequest): UserResponse {
         val user = userService.register(request.username, request.password)
-        return userMapper.toResponse(user)
+        return user.toResponse()
     }
 }
