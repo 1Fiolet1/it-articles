@@ -1,0 +1,53 @@
+syntax = "proto3";
+
+package itarticles.v1;
+option java_package = "ru.seleznev.contracts";
+option java_multiple_files = true;
+
+import "google/protobuf/empty.proto";
+
+service CatalogService {
+  rpc ListCategories (google.protobuf.Empty) returns (Categories);
+  rpc ListTags (google.protobuf.Empty) returns (Tags);
+  rpc ResolveArticleLabels (ArticleLabelIds) returns (ArticleLabels);
+  rpc ListPopularTags (google.protobuf.Empty) returns (PopularTags);
+}
+
+message CategoryInfo {
+  int64 id = 1;
+  string name = 2;
+  string slug = 3;
+}
+
+message TagInfo {
+  int64 id = 1;
+  string name = 2;
+  string slug = 3;
+}
+
+message Categories {
+  repeated CategoryInfo categories = 1;
+}
+
+message Tags {
+  repeated TagInfo tags = 1;
+}
+
+message ArticleLabelIds {
+  int64 category_id = 1;
+  repeated int64 tag_ids = 2;
+}
+
+message ArticleLabels {
+  CategoryInfo category = 1;
+  repeated TagInfo tags = 2;
+}
+
+message PopularTag {
+  TagInfo tag = 1;
+  int64 article_count = 2;
+}
+
+message PopularTags {
+  repeated PopularTag tags = 1;
+}

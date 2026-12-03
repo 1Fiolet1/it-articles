@@ -14,28 +14,22 @@ import ru.seleznev.articles.services.commands.UpdateArticleCommand
 import ru.seleznev.articles.services.models.ArticleDetails
 import ru.seleznev.articles.services.models.ArticleFilter
 import ru.seleznev.articles.services.models.ArticleTagDetails
-import ru.seleznev.catalog.domain.Category
-import ru.seleznev.catalog.domain.Tag
-import ru.seleznev.users.domain.User
+import ru.seleznev.contracts.ArticleLabels
+import ru.seleznev.contracts.UserProfile
 
-internal fun CreateArticleRequest.toCommand(): CreateArticleCommand {
-    return CreateArticleCommand(title, content, categoryId, tagIds)
-}
+internal fun CreateArticleRequest.toCommand(): CreateArticleCommand = CreateArticleCommand(title, content, categoryId, tagIds)
 
-internal fun UpdateArticleRequest.toCommand(): UpdateArticleCommand {
-    return UpdateArticleCommand(title, content, categoryId, tagIds, version)
-}
+internal fun UpdateArticleRequest.toCommand(): UpdateArticleCommand = UpdateArticleCommand(title, content, categoryId, tagIds, version)
 
-internal fun ArticleFilterRequest.toFilter(): ArticleFilter {
-    return ArticleFilter(
+internal fun ArticleFilterRequest.toFilter(): ArticleFilter =
+    ArticleFilter(
         search = search?.trim()?.takeIf { it.isNotEmpty() },
         categoryId = categoryId,
         tagIds = tagIds,
     )
-}
 
-internal fun Article.toEntity(): ArticleEntity {
-    return ArticleEntity(
+internal fun Article.toEntity(): ArticleEntity =
+    ArticleEntity(
         id = id,
         title = title,
         content = content,
@@ -46,10 +40,9 @@ internal fun Article.toEntity(): ArticleEntity {
         updatedAt = updatedAt,
         version = version,
     )
-}
 
-internal fun ArticleEntity.toDomain(): Article {
-    return Article(
+internal fun ArticleEntity.toDomain(): Article =
+    Article(
         id = id,
         title = title,
         content = content,
@@ -60,31 +53,27 @@ internal fun ArticleEntity.toDomain(): Article {
         updatedAt = updatedAt,
         version = version,
     )
-}
 
-internal fun Article.toDetails(author: User, category: Category, tags: List<Tag>): ArticleDetails {
-    return ArticleDetails(
+internal fun Article.toDetails(
+    author: UserProfile,
+    labels: ArticleLabels,
+): ArticleDetails =
+    ArticleDetails(
         id = requireNotNull(id),
         title = title,
         content = content,
         authorId = authorId,
         authorUsername = author.username,
         categoryId = categoryId,
-        categoryName = category.name,
-        tags = tags.map { tag ->
-            ArticleTagDetails(
-                id = requireNotNull(tag.id),
-                name = tag.name,
-            )
-        },
+        categoryName = labels.category.name,
+        tags = labels.tagsList.map { ArticleTagDetails(it.id, it.name) },
         createdAt = createdAt,
         updatedAt = updatedAt,
         version = version,
     )
-}
 
-internal fun ArticleDetails.toResponse(): ArticleResponse {
-    return ArticleResponse(
+internal fun ArticleDetails.toResponse(): ArticleResponse =
+    ArticleResponse(
         id = id,
         title = title,
         content = content,
@@ -95,4 +84,3 @@ internal fun ArticleDetails.toResponse(): ArticleResponse {
         updatedAt = updatedAt,
         version = version,
     )
-}
