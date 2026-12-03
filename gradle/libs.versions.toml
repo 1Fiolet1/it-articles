@@ -1,0 +1,54 @@
+[versions]
+application = "0.0.1-SNAPSHOT"
+java = "17"
+kotlin = "2.3.21"
+spring-boot = "4.1.1"
+spring-dependency-management = "1.1.7"
+springdoc = "3.1.1"
+swagger = "2.2.55"
+grpc-java = "1.86.0"
+grpc-kotlin = "1.5.0"
+protobuf = "4.33.0"
+protobuf-plugin = "0.10.1"
+coroutines = "1.10.2"
+ktlint = "14.2.0"
+
+[libraries]
+spring-boot-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
+spring-data-jpa = { module = "org.springframework.boot:spring-boot-starter-data-jpa" }
+spring-security = { module = "org.springframework.boot:spring-boot-starter-security" }
+spring-test-security = { module = "org.springframework.boot:spring-boot-starter-security-test" }
+spring-validation = { module = "org.springframework.boot:spring-boot-starter-validation" }
+spring-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
+spring-test-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc-test" }
+spring-flyway = { module = "org.springframework.boot:spring-boot-starter-flyway" }
+spring-kafka = { module = "org.springframework.boot:spring-boot-starter-kafka" }
+spring-crypto = { module = "org.springframework.security:spring-security-crypto" }
+flyway-postgresql = { module = "org.flywaydb:flyway-database-postgresql" }
+postgresql = { module = "org.postgresql:postgresql" }
+kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect" }
+kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test" }
+kotlin-junit5 = { module = "org.jetbrains.kotlin:kotlin-test-junit5" }
+jackson-kotlin = { module = "tools.jackson.module:jackson-module-kotlin" }
+springdoc-webmvc-ui = { module = "org.springdoc:springdoc-openapi-starter-webmvc-ui", version.ref = "springdoc" }
+swagger-annotations = { module = "io.swagger.core.v3:swagger-annotations-jakarta", version.ref = "swagger" }
+mockito = { module = "org.mockito:mockito-core" }
+junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
+coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+grpc-kotlin-stub = { module = "io.grpc:grpc-kotlin-stub", version.ref = "grpc-kotlin" }
+grpc-stub = { module = "io.grpc:grpc-stub", version.ref = "grpc-java" }
+grpc-protobuf = { module = "io.grpc:grpc-protobuf", version.ref = "grpc-java" }
+grpc-netty = { module = "io.grpc:grpc-netty-shaded", version.ref = "grpc-java" }
+grpc-java-generator = { module = "io.grpc:protoc-gen-grpc-java", version.ref = "grpc-java" }
+grpc-kotlin-generator = { module = "io.grpc:protoc-gen-grpc-kotlin", version.ref = "grpc-kotlin" }
+protobuf-java = { module = "com.google.protobuf:protobuf-java", version.ref = "protobuf" }
+protoc = { module = "com.google.protobuf:protoc", version.ref = "protobuf" }
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-spring = { id = "org.jetbrains.kotlin.plugin.spring", version.ref = "kotlin" }
+kotlin-jpa = { id = "org.jetbrains.kotlin.plugin.jpa", version.ref = "kotlin" }
+spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
+spring-dependency-management = { id = "io.spring.dependency-management", version.ref = "spring-dependency-management" }
+protobuf = { id = "com.google.protobuf", version.ref = "protobuf-plugin" }
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint" }

@@ -1,17 +1,16 @@
 package ru.seleznev.catalog.services
 
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import org.mockito.Mockito.doReturn
 import org.mockito.Mockito.mock
 import ru.seleznev.catalog.domain.Tag
 import ru.seleznev.catalog.entities.TagEntity
 import ru.seleznev.catalog.exceptions.TagNotFoundException
 import ru.seleznev.catalog.springdata.SpringDataTagRepository
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class TagServiceTest {
-
     private val repository = mock(SpringDataTagRepository::class.java)
     private val service = TagService(repository)
 
