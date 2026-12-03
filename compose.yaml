@@ -1,106 +1,79 @@
 name: it-articles-lab3
 
-x-postgres: &postgres
-  image: postgres:16
-  healthcheck:
-    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
-    interval: 3s
-    timeout: 3s
-    retries: 20
-
-x-postgres-credentials: &postgres-credentials
-  POSTGRES_USER: ${DB_USERNAME:-admin}
-  POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
-
-x-db-credentials: &db-credentials
-  DB_USERNAME: ${DB_USERNAME:-admin}
-  DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
-
-x-grpc-health: &grpc-health
-  test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/9090"]
-  interval: 3s
-  timeout: 3s
-  retries: 30
-
 services:
   app:
-    build:
-      context: .
-      dockerfile: app/Dockerfile
+    build: {context: ., dockerfile: app/Dockerfile}
     environment:
-      <<: *db-credentials
+      DB_USERNAME: ${DB_USERNAME:-admin}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       DB_URL: jdbc:postgresql://articles-db:5432/it_articles
-      USERS_TARGET: users:9090
-      CATALOG_TARGET: catalog:9090
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     ports:
       - "127.0.0.1:${SERVER_PORT:-8080}:8080"
     depends_on:
-      articles-db:
-        condition: service_healthy
-      users:
-        condition: service_healthy
-      catalog:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/8080"]
-      interval: 3s
-      timeout: 3s
-      retries: 30
+      articles-db: {condition: service_healthy}
+      users: {condition: service_healthy}
+      catalog: {condition: service_healthy}
     stop_grace_period: 60s
 
   users:
-    build:
-      context: .
-      dockerfile: users/Dockerfile
+    build: {context: ., dockerfile: users/Dockerfile}
     environment:
-      <<: *db-credentials
+      DB_USERNAME: ${DB_USERNAME:-admin}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       DB_URL: jdbc:postgresql://users-db:5432/it_users
     depends_on:
-      users-db:
-        condition: service_healthy
-    healthcheck: *grpc-health
+      users-db: {condition: service_healthy}
     stop_grace_period: 45s
 
   catalog:
-    build:
-      context: .
-      dockerfile: catalog/Dockerfile
+    build: {context: ., dockerfile: catalog/Dockerfile}
     environment:
-      <<: *db-credentials
+      DB_USERNAME: ${DB_USERNAME:-admin}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       DB_URL: jdbc:postgresql://catalog-db:5432/it_catalog
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     depends_on:
-      catalog-db:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-    healthcheck: *grpc-health
+      catalog-db: {condition: service_healthy}
+      kafka: {condition: service_healthy}
     stop_grace_period: 45s
 
   articles-db:
-    <<: *postgres
+    image: postgres:16
     environment:
-      <<: *postgres-credentials
+      POSTGRES_USER: ${DB_USERNAME:-admin}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       POSTGRES_DB: it_articles
-    volumes:
-      - articles-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "${DB_USERNAME:-admin}", "-d", "it_articles"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes: [articles-data:/var/lib/postgresql/data]
 
   users-db:
-    <<: *postgres
+    image: postgres:16
     environment:
-      <<: *postgres-credentials
+      POSTGRES_USER: ${DB_USERNAME:-admin}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       POSTGRES_DB: it_users
-    volumes:
-      - users-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "${DB_USERNAME:-admin}", "-d", "it_users"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes: [users-data:/var/lib/postgresql/data]
 
   catalog-db:
-    <<: *postgres
+    image: postgres:16
     environment:
-      <<: *postgres-credentials
+      POSTGRES_USER: ${DB_USERNAME:-admin}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       POSTGRES_DB: it_catalog
-    volumes:
-      - catalog-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "${DB_USERNAME:-admin}", "-d", "it_catalog"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes: [catalog-data:/var/lib/postgresql/data]
 
   kafka:
     image: apache/kafka:4.1.1
@@ -112,12 +85,10 @@ services:
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
-      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
-      KAFKA_NUM_PARTITIONS: 1
       KAFKA_LOG_DIRS: /var/lib/kafka/data
       KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
     healthcheck:
@@ -125,8 +96,7 @@ services:
       interval: 5s
       timeout: 8s
       retries: 20
-    volumes:
-      - kafka-data:/var/lib/kafka/data
+    volumes: [kafka-data:/var/lib/kafka/data]
 
 volumes:
   articles-data:
