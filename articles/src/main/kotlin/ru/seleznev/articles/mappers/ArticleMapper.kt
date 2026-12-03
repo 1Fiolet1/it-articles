@@ -1,6 +1,5 @@
 package ru.seleznev.articles.mappers
 
-import org.springframework.stereotype.Component
 import ru.seleznev.articles.domain.Article
 import ru.seleznev.articles.dto.ArticleAuthorResponse
 import ru.seleznev.articles.dto.ArticleCategoryResponse
@@ -15,101 +14,85 @@ import ru.seleznev.articles.services.commands.UpdateArticleCommand
 import ru.seleznev.articles.services.models.ArticleDetails
 import ru.seleznev.articles.services.models.ArticleFilter
 import ru.seleznev.articles.services.models.ArticleTagDetails
-import ru.seleznev.catalog.application.CategoryReader
-import ru.seleznev.catalog.application.TagReader
-import ru.seleznev.users.application.UserReader
+import ru.seleznev.catalog.domain.Category
+import ru.seleznev.catalog.domain.Tag
+import ru.seleznev.users.domain.User
 
-@Component
-class ArticleMapper(
-    private val userReader: UserReader,
-    private val categoryReader: CategoryReader,
-    private val tagReader: TagReader,
-) {
-    fun toCommand(request: CreateArticleRequest): CreateArticleCommand {
-        return CreateArticleCommand(request.title, request.content, request.categoryId, request.tagIds)
-    }
+internal fun CreateArticleRequest.toCommand(): CreateArticleCommand {
+    return CreateArticleCommand(title, content, categoryId, tagIds)
+}
 
-    fun toCommand(request: UpdateArticleRequest): UpdateArticleCommand {
-        return UpdateArticleCommand(
-            request.title,
-            request.content,
-            request.categoryId,
-            request.tagIds,
-            request.version,
-        )
-    }
+internal fun UpdateArticleRequest.toCommand(): UpdateArticleCommand {
+    return UpdateArticleCommand(title, content, categoryId, tagIds, version)
+}
 
-    fun toFilter(request: ArticleFilterRequest): ArticleFilter {
-        return ArticleFilter(
-            search = request.search?.trim()?.takeIf { it.isNotEmpty() },
-            categoryId = request.categoryId,
-            tagIds = request.tagIds,
-        )
-    }
+internal fun ArticleFilterRequest.toFilter(): ArticleFilter {
+    return ArticleFilter(
+        search = search?.trim()?.takeIf { it.isNotEmpty() },
+        categoryId = categoryId,
+        tagIds = tagIds,
+    )
+}
 
-    fun toEntity(article: Article): ArticleEntity {
-        return ArticleEntity(
-            id = article.id,
-            title = article.title,
-            content = article.content,
-            authorId = article.authorId,
-            categoryId = article.categoryId,
-            tagIds = article.tagIds.toMutableSet(),
-            createdAt = article.createdAt,
-            updatedAt = article.updatedAt,
-            version = article.version,
-        )
-    }
+internal fun Article.toEntity(): ArticleEntity {
+    return ArticleEntity(
+        id = id,
+        title = title,
+        content = content,
+        authorId = authorId,
+        categoryId = categoryId,
+        tagIds = tagIds.toMutableSet(),
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        version = version,
+    )
+}
 
-    fun toDomain(entity: ArticleEntity): Article {
-        return Article(
-            id = entity.id,
-            title = entity.title,
-            content = entity.content,
-            authorId = entity.authorId,
-            categoryId = entity.categoryId,
-            tagIds = entity.tagIds.toSet(),
-            createdAt = entity.createdAt,
-            updatedAt = entity.updatedAt,
-            version = entity.version,
-        )
-    }
+internal fun ArticleEntity.toDomain(): Article {
+    return Article(
+        id = id,
+        title = title,
+        content = content,
+        authorId = authorId,
+        categoryId = categoryId,
+        tagIds = tagIds.toSet(),
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        version = version,
+    )
+}
 
-    fun toResponse(details: ArticleDetails): ArticleResponse {
-        return ArticleResponse(
-            id = details.id,
-            title = details.title,
-            content = details.content,
-            author = ArticleAuthorResponse(details.authorId, details.authorUsername),
-            category = ArticleCategoryResponse(details.categoryId, details.categoryName),
-            tags = details.tags.map { ArticleTagResponse(it.id, it.name) },
-            createdAt = details.createdAt,
-            updatedAt = details.updatedAt,
-            version = details.version,
-        )
-    }
+internal fun Article.toDetails(author: User, category: Category, tags: List<Tag>): ArticleDetails {
+    return ArticleDetails(
+        id = requireNotNull(id),
+        title = title,
+        content = content,
+        authorId = authorId,
+        authorUsername = author.username,
+        categoryId = categoryId,
+        categoryName = category.name,
+        tags = tags.map { tag ->
+            ArticleTagDetails(
+                id = requireNotNull(tag.id),
+                name = tag.name,
+            )
+        },
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        version = version,
+    )
+}
 
-    fun toDetails(article: Article): ArticleDetails {
-        val author = userReader.getById(article.authorId)
-        val category = categoryReader.getById(article.categoryId)
-        val tags = tagReader.getAllByIds(article.tagIds)
-        return ArticleDetails(
-            id = requireNotNull(article.id),
-            title = article.title,
-            content = article.content,
-            authorId = article.authorId,
-            authorUsername = author.username,
-            categoryId = article.categoryId,
-            categoryName = category.name,
-            tags = tags.map { tag ->
-                ArticleTagDetails(
-                    id = requireNotNull(tag.id),
-                    name = tag.name,
-                )
-            },
-            createdAt = article.createdAt,
-            updatedAt = article.updatedAt,
-            version = article.version,
-        )
-    }
+internal fun ArticleDetails.toResponse(): ArticleResponse {
+    return ArticleResponse(
+        id = id,
+        title = title,
+        content = content,
+        author = ArticleAuthorResponse(authorId, authorUsername),
+        category = ArticleCategoryResponse(categoryId, categoryName),
+        tags = tags.map { ArticleTagResponse(it.id, it.name) },
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        version = version,
+    )
 }

@@ -1,35 +1,31 @@
 package ru.seleznev.users.mappers
 
-import org.springframework.stereotype.Component
 import ru.seleznev.users.domain.User
 import ru.seleznev.users.dto.UserResponse
 import ru.seleznev.users.entities.UserEntity
 
-@Component
-class UserMapper {
-    fun toResponse(user: User): UserResponse {
-        return UserResponse(
-            id = requireNotNull(user.id),
-            username = user.username,
-            createdAt = user.createdAt,
-        )
-    }
+internal fun User.toResponse(): UserResponse {
+    return UserResponse(
+        id = requireNotNull(id),
+        username = username,
+        createdAt = createdAt,
+    )
+}
 
-    fun toEntity(user: User): UserEntity {
-        return UserEntity(
-            id = user.id,
-            username = user.username,
-            passwordHash = user.passwordHash,
-            createdAt = user.createdAt,
-        )
-    }
+internal fun User.toEntity(): UserEntity {
+    return UserEntity(
+        id = id,
+        username = username,
+        passwordHash = passwordHash,
+        createdAt = createdAt,
+    )
+}
 
-    fun toDomain(entity: UserEntity): User {
-        return User(
-            id = entity.id,
-            username = entity.username,
-            passwordHash = entity.passwordHash,
-            createdAt = entity.createdAt,
-        )
-    }
+internal fun UserEntity.toDomain(): User {
+    return User(
+        id = id,
+        username = username,
+        passwordHash = passwordHash,
+        createdAt = createdAt,
+    )
 }

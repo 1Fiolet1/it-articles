@@ -19,7 +19,9 @@ import ru.seleznev.articles.dto.ArticleResponse
 import ru.seleznev.articles.dto.ArticleFilterRequest
 import ru.seleznev.articles.dto.CreateArticleRequest
 import ru.seleznev.articles.dto.UpdateArticleRequest
-import ru.seleznev.articles.mappers.ArticleMapper
+import ru.seleznev.articles.mappers.toCommand
+import ru.seleznev.articles.mappers.toFilter
+import ru.seleznev.articles.mappers.toResponse
 import ru.seleznev.articles.services.ArticleService
 
 @RestController
@@ -27,7 +29,6 @@ import ru.seleznev.articles.services.ArticleService
 @Validated
 class ArticleController(
     private val articleService: ArticleService,
-    private val articleMapper: ArticleMapper,
 ) {
 
     @GetMapping
@@ -35,8 +36,8 @@ class ArticleController(
     @ApiResponse(responseCode = "200", description = "Список статей получен")
     @ApiResponse(responseCode = "400", description = "Некорректные параметры фильтрации")
     fun list(@Valid @ModelAttribute request: ArticleFilterRequest): List<ArticleResponse> {
-        val filter = articleMapper.toFilter(request)
-        return articleService.list(filter).map { articleMapper.toResponse(it) }
+        val filter = request.toFilter()
+        return articleService.list(filter).map { it.toResponse() }
     }
 
     @GetMapping("/{id}")
@@ -44,7 +45,7 @@ class ArticleController(
     @ApiResponse(responseCode = "200", description = "Статья найдена")
     @ApiResponse(responseCode = "404", description = "Статья не найдена")
     fun get(@PathVariable id: Long): ArticleResponse {
-        return articleMapper.toResponse(articleService.get(id))
+        return articleService.get(id).toResponse()
     }
 
     @PostMapping
@@ -58,8 +59,8 @@ class ArticleController(
         principal: Principal,
         @Valid @RequestBody request: CreateArticleRequest,
     ): ArticleResponse {
-        val command = articleMapper.toCommand(request)
-        return articleMapper.toResponse(articleService.create(principal.name, command))
+        val command = request.toCommand()
+        return articleService.create(principal.name, command).toResponse()
     }
 
     @PutMapping("/{id}")
@@ -75,7 +76,7 @@ class ArticleController(
         principal: Principal,
         @Valid @RequestBody request: UpdateArticleRequest,
     ): ArticleResponse {
-        val command = articleMapper.toCommand(request)
-        return articleMapper.toResponse(articleService.update(id, principal.name, command))
+        val command = request.toCommand()
+        return articleService.update(id, principal.name, command).toResponse()
     }
 }
