@@ -2,15 +2,13 @@ plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.spring)
     alias(libs.plugins.kotlin.jpa)
+    alias(libs.plugins.spring.boot)
     alias(libs.plugins.spring.dependency.management)
 }
 
-group = "ru.seleznev"
-version = "0.0.1-SNAPSHOT"
-
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(17)
+        languageVersion = JavaLanguageVersion.of(libs.versions.java.get())
     }
 }
 
@@ -19,20 +17,17 @@ repositories {
 }
 
 dependencies {
+    implementation(project(":contracts"))
+    implementation(libs.grpc.netty)
     implementation(libs.spring.data.jpa)
-    implementation(libs.spring.webmvc)
+    implementation(libs.spring.flyway)
+    implementation(libs.spring.kafka)
+    implementation(libs.flyway.postgresql)
     implementation(libs.kotlin.reflect)
-    compileOnly(libs.swagger.annotations)
+    runtimeOnly(libs.postgresql)
 
     testImplementation(libs.kotlin.test)
     testImplementation(libs.mockito)
-}
-
-dependencyManagement {
-    imports {
-        val bom = libs.spring.boot.bom.get()
-        mavenBom("${bom.module}:${bom.versionConstraint.requiredVersion}")
-    }
 }
 
 tasks.withType<Test> {
