@@ -14,13 +14,10 @@ class UserEntity(
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     var id: Long? = null,
-
     @Column(nullable = false, unique = true, length = 50)
     var username: String = "",
-
     @Column(name = "password_hash", nullable = false, length = 100)
     var passwordHash: String = "",
-
     @Column(name = "created_at", nullable = false)
     var createdAt: Instant = Instant.now(),
 )

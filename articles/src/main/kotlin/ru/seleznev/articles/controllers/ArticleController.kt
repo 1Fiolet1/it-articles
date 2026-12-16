@@ -3,7 +3,6 @@ package ru.seleznev.articles.controllers
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import jakarta.validation.Valid
-import java.security.Principal
 import org.springframework.http.HttpStatus
 import org.springframework.validation.annotation.Validated
 import org.springframework.web.bind.annotation.GetMapping
@@ -15,14 +14,15 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
-import ru.seleznev.articles.dto.ArticleResponse
 import ru.seleznev.articles.dto.ArticleFilterRequest
+import ru.seleznev.articles.dto.ArticleResponse
 import ru.seleznev.articles.dto.CreateArticleRequest
 import ru.seleznev.articles.dto.UpdateArticleRequest
 import ru.seleznev.articles.mappers.toCommand
 import ru.seleznev.articles.mappers.toFilter
 import ru.seleznev.articles.mappers.toResponse
 import ru.seleznev.articles.services.ArticleService
+import java.security.Principal
 
 @RestController
 @RequestMapping("/api/articles")
@@ -30,12 +30,13 @@ import ru.seleznev.articles.services.ArticleService
 class ArticleController(
     private val articleService: ArticleService,
 ) {
-
     @GetMapping
     @Operation(summary = "Получить список статей с поиском и фильтрацией")
     @ApiResponse(responseCode = "200", description = "Список статей получен")
     @ApiResponse(responseCode = "400", description = "Некорректные параметры фильтрации")
-    fun list(@Valid @ModelAttribute request: ArticleFilterRequest): List<ArticleResponse> {
+    fun list(
+        @Valid @ModelAttribute request: ArticleFilterRequest,
+    ): List<ArticleResponse> {
         val filter = request.toFilter()
         return articleService.list(filter).map { it.toResponse() }
     }
@@ -44,9 +45,9 @@ class ArticleController(
     @Operation(summary = "Получить статью")
     @ApiResponse(responseCode = "200", description = "Статья найдена")
     @ApiResponse(responseCode = "404", description = "Статья не найдена")
-    fun get(@PathVariable id: Long): ArticleResponse {
-        return articleService.get(id).toResponse()
-    }
+    fun get(
+        @PathVariable id: Long,
+    ): ArticleResponse = articleService.get(id).toResponse()
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)

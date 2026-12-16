@@ -1,8 +1,8 @@
 package ru.seleznev.articles.domain
 
-import java.time.Instant
 import ru.seleznev.articles.exceptions.ArticleAccessDeniedException
 import ru.seleznev.articles.exceptions.ArticleVersionConflictException
+import java.time.Instant
 
 data class Article(
     val id: Long? = null,

@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+package itarticles.v1;
+option java_package = "ru.seleznev.contracts";
+option java_multiple_files = true;
+
+message ArticleTagsChanged {
+  int64 article_id = 1;
+  int64 version = 2;
+  repeated int64 tag_ids = 3;
+}

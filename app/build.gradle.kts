@@ -5,13 +5,11 @@ plugins {
     alias(libs.plugins.spring.boot)
     alias(libs.plugins.spring.dependency.management)
 }
-group = "ru.seleznev"
-version = "0.0.1-SNAPSHOT"
 description = "app"
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(17)
+        languageVersion = JavaLanguageVersion.of(libs.versions.java.get())
     }
 }
 
@@ -20,9 +18,8 @@ repositories {
 }
 
 dependencies {
-    implementation(project(":users"))
-    implementation(project(":catalog"))
     implementation(project(":articles"))
+    implementation(project(":contracts"))
 
     implementation(libs.spring.data.jpa)
     implementation(libs.spring.security)
@@ -31,6 +28,8 @@ dependencies {
     implementation(libs.kotlin.reflect)
     implementation(libs.jackson.kotlin)
     implementation(libs.spring.flyway)
+    implementation(libs.spring.kafka)
+    implementation(libs.grpc.netty)
     implementation(libs.flyway.postgresql)
     implementation(libs.springdoc.webmvc.ui)
 
