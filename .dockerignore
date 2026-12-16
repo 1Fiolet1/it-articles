@@ -1,0 +1,13 @@
+**/.env*
+**/.git
+**/.gradle
+**/.idea
+**/.kotlin
+**/build
+**/out
+**/*.iml
+**/.DS_Store
+**/src/test
+tests/
+README.md
+compose.yaml

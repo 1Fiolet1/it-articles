@@ -4,6 +4,7 @@ import jakarta.validation.ConstraintViolationException
 import org.slf4j.LoggerFactory
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.orm.ObjectOptimisticLockingFailureException
 import org.springframework.web.bind.MethodArgumentNotValidException
@@ -14,46 +15,25 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import ru.seleznev.articles.exceptions.ArticleAccessDeniedException
 import ru.seleznev.articles.exceptions.ArticleNotFoundException
 import ru.seleznev.articles.exceptions.ArticleVersionConflictException
-import ru.seleznev.catalog.exceptions.CategoryNotFoundException
-import ru.seleznev.catalog.exceptions.TagNotFoundException
 import ru.seleznev.dto.ErrorResponse
-import ru.seleznev.users.exceptions.UserNotFoundException
-import ru.seleznev.users.exceptions.UsernameAlreadyExistsException
+import ru.seleznev.grpc.DownstreamFailure
 
 @RestControllerAdvice
 class GlobalExceptionHandler {
-
     private val logger = LoggerFactory.getLogger(GlobalExceptionHandler::class.java)
 
-    @ExceptionHandler(UsernameAlreadyExistsException::class)
-    @ResponseStatus(HttpStatus.CONFLICT)
-    fun handleUsernameAlreadyExists(exception: UsernameAlreadyExistsException): ErrorResponse {
-        return ErrorResponse(exception.message ?: "Username is already taken")
-    }
-
-    @ExceptionHandler(UserNotFoundException::class)
-    @ResponseStatus(HttpStatus.NOT_FOUND)
-    fun handleUserNotFound(exception: UserNotFoundException): ErrorResponse {
-        return ErrorResponse(exception.message ?: "User was not found")
-    }
-
-    @ExceptionHandler(CategoryNotFoundException::class)
-    @ResponseStatus(HttpStatus.NOT_FOUND)
-    fun handleCategoryNotFound(exception: CategoryNotFoundException): ErrorResponse {
-        return ErrorResponse(exception.message ?: "Category was not found")
-    }
-
-    @ExceptionHandler(TagNotFoundException::class)
-    @ResponseStatus(HttpStatus.NOT_FOUND)
-    fun handleTagNotFound(exception: TagNotFoundException): ErrorResponse {
-        return ErrorResponse(exception.message ?: "Tag was not found")
+    @ExceptionHandler(DownstreamFailure::class)
+    fun handleDownstreamFailure(failure: DownstreamFailure): ResponseEntity<ErrorResponse> {
+        if (failure.httpStatus.is5xxServerError) {
+            logger.warn("gRPC call to {} failed with {}", failure.service, failure.status.code)
+        }
+        return ResponseEntity.status(failure.httpStatus).body(ErrorResponse(failure.publicMessage))
     }
 
     @ExceptionHandler(ArticleNotFoundException::class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
-    fun handleArticleNotFound(exception: ArticleNotFoundException): ErrorResponse {
-        return ErrorResponse(exception.message ?: "Article was not found")
-    }
+    fun handleArticleNotFound(exception: ArticleNotFoundException): ErrorResponse =
+        ErrorResponse(exception.message ?: "Article was not found")
 
     @ExceptionHandler(ArticleAccessDeniedException::class)
     @ResponseStatus(HttpStatus.FORBIDDEN)
@@ -72,41 +52,36 @@ class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException::class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     fun handleValidation(exception: MethodArgumentNotValidException): ErrorResponse {
-        val message = exception.bindingResult.fieldErrors.joinToString("; ") { error ->
-            "${error.field}: ${error.defaultMessage ?: "Invalid value"}"
-        }
+        val message =
+            exception.bindingResult.fieldErrors.joinToString("; ") { error ->
+                "${error.field}: ${error.defaultMessage ?: "Invalid value"}"
+            }
         return ErrorResponse(message)
     }
 
     @ExceptionHandler(ConstraintViolationException::class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
-    fun handleConstraintViolation(exception: ConstraintViolationException): ErrorResponse {
-        return ErrorResponse(exception.message ?: "Request validation failed")
-    }
+    fun handleConstraintViolation(exception: ConstraintViolationException): ErrorResponse =
+        ErrorResponse(exception.message ?: "Request validation failed")
 
     @ExceptionHandler(HttpMessageNotReadableException::class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
-    fun handleUnreadableBody(_exception: HttpMessageNotReadableException): ErrorResponse {
-        return ErrorResponse("Request body is missing or malformed")
-    }
+    fun handleUnreadableBody(_exception: HttpMessageNotReadableException): ErrorResponse =
+        ErrorResponse("Request body is missing or malformed")
 
     @ExceptionHandler(MethodArgumentTypeMismatchException::class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
-    fun handleTypeMismatch(exception: MethodArgumentTypeMismatchException): ErrorResponse {
-        return ErrorResponse("Invalid value for '${exception.name}'")
-    }
+    fun handleTypeMismatch(exception: MethodArgumentTypeMismatchException): ErrorResponse =
+        ErrorResponse("Invalid value for '${exception.name}'")
 
     @ExceptionHandler(DataIntegrityViolationException::class)
     @ResponseStatus(HttpStatus.CONFLICT)
-    fun handleDataIntegrityViolation(_exception: DataIntegrityViolationException): ErrorResponse {
-        return ErrorResponse("Data conflict")
-    }
+    fun handleDataIntegrityViolation(_exception: DataIntegrityViolationException): ErrorResponse = ErrorResponse("Data conflict")
 
     @ExceptionHandler(ObjectOptimisticLockingFailureException::class)
     @ResponseStatus(HttpStatus.CONFLICT)
-    fun handleOptimisticLocking(_exception: ObjectOptimisticLockingFailureException): ErrorResponse {
-        return ErrorResponse("The resource was changed by another request")
-    }
+    fun handleOptimisticLocking(_exception: ObjectOptimisticLockingFailureException): ErrorResponse =
+        ErrorResponse("The resource was changed by another request")
 
     @ExceptionHandler(Exception::class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)

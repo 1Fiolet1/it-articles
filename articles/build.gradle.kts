@@ -5,12 +5,9 @@ plugins {
     alias(libs.plugins.spring.dependency.management)
 }
 
-group = "ru.seleznev"
-version = "0.0.1-SNAPSHOT"
-
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(17)
+        languageVersion = JavaLanguageVersion.of(libs.versions.java.get())
     }
 }
 
@@ -19,12 +16,12 @@ repositories {
 }
 
 dependencies {
-    implementation(project(":users"))
-    implementation(project(":catalog"))
+    implementation(project(":contracts"))
 
     implementation(libs.spring.data.jpa)
     implementation(libs.spring.validation)
     implementation(libs.spring.webmvc)
+    implementation(libs.spring.kafka)
     implementation(libs.kotlin.reflect)
     compileOnly(libs.swagger.annotations)
 
@@ -34,7 +31,9 @@ dependencies {
 
 dependencyManagement {
     imports {
-        val bom = libs.spring.boot.bom.get()
+        val bom =
+            libs.spring.boot.bom
+                .get()
         mavenBom("${bom.module}:${bom.versionConstraint.requiredVersion}")
     }
 }

@@ -1,0 +1,10 @@
+services:
+  articles-db:
+    ports:
+      - "127.0.0.1:5435:5432"
+  users-db:
+    ports:
+      - "127.0.0.1:5436:5432"
+  catalog-db:
+    ports:
+      - "127.0.0.1:5437:5432"
