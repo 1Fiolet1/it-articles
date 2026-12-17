@@ -109,10 +109,56 @@ bash tests/e2e.sh
 
 - `search` — поиск по заголовку и содержимому без учёта регистра;
 - `categoryId` — фильтрация по категории;
-- `tagIds` — фильтрация по одному или нескольким тегам. При выборе нескольких тегов возвращаются статьи, содержащие хотя бы один из них.
+- `tagIds` — фильтрация по одному или нескольким тегам. При выборе нескольких тегов возвращаются статьи, содержащие все выбранные теги.
 
 Пример объединения поиска и фильтров:
 
 ```text
 GET /api/articles?search=kotlin&categoryId=1&tagIds=1,2
 ```
+
+## Клиент лабораторной №4
+
+IT Articles — мобильный клиент для чтения, публикации и обсуждения статей. Общий интерфейс, состояние экранов и REST-клиент находятся в `client/shared`. Android и iOS запускают одни и те же сценарии. [Сценарии](USE_CASES.md) · [Сверка с ТЗ](client/ACCEPTANCE.md) · [Скриншоты](screens/)
+
+Под статьёй видны средняя оценка, число голосов и комментарии. После входа можно поставить или изменить свою оценку от 1 до 5 и оставить комментарий.
+
+### Backend на Mac
+
+Откройте Docker Desktop. Из корня репозитория запустите backend:
+
+```bash
+test -f .env || cp .env.example .env
+docker compose up --build -d --wait
+curl -fsS http://127.0.0.1:8080/api/categories
+```
+
+Для iPhone подключите Mac и телефон к одной Wi‑Fi-сети. Определите адрес Mac и опубликуйте REST также на нём:
+
+```bash
+export MOBILE_LAN_IP="$(ipconfig getifaddr en0)"
+docker compose -f compose.yaml -f compose.override.yaml -f compose.mobile.yaml up --build -d --wait
+scutil --get LocalHostName
+```
+
+Если Wi‑Fi использует другой интерфейс, возьмите IPv4 Mac из «Системные настройки → Wi‑Fi → Подробнее → TCP/IP». На iPhone откройте в Safari `http://<имя-из-scutil>.local:8080/api/categories`. JSON с категориями подтверждает связь по Wi‑Fi. Для HTTP в локальной сети используйте отдельный аккаунт для демонстрации. Порт backend по умолчанию — 8080.
+
+### iOS на iPhone
+
+1. Установите полный Xcode. Для macOS 15.6.1 и iOS 26.1 подходит [Xcode 26.1.1](https://developer.apple.com/download/all/). Откройте его и завершите первую настройку. Для сборки Kotlin нужен JDK 17.
+2. Откройте `client/iosApp/iosApp.xcodeproj`. В Xcode войдите в Apple Account, затем выберите **iosApp → Signing & Capabilities → Team → Personal Team**.
+3. Подключите iPhone и нажмите «Доверять», если телефон спросит. При необходимости включите «Режим разработчика» в настройках iPhone. Выберите схему `iosApp`, свой iPhone и нажмите **Run**.
+4. Разрешите приложению доступ к локальной сети. В Debug адрес Mac подставляется при сборке. Его можно изменить в **Профиль → Подключение к серверу**. После установки кабель можно отключить и открывать IT Articles с домашнего экрана. Для обновления приложения после правок снова нажмите **Run**.
+
+### Android в эмуляторе
+
+Откройте папку `client/` в Android Studio с JDK 17. Установите Android SDK Platform 36 и создайте эмулятор ARM64. Запустите конфигурацию `androidApp` или соберите APK:
+
+```bash
+cd client
+./gradlew :androidApp:assembleDebug
+```
+
+В эмуляторе Debug-версия использует `http://10.0.2.2:8080`. Для проверки авторских сценариев создайте аккаунт в приложении через «Профиль» или «Написать».
+
+Проект интерфейса использует рекомендации Apple и подходы [Unslop](https://github.com/heydamir/unslop/) Дамира Соколовского и [Logo Design](https://github.com/kaankiziltug/logo-design-skill).
