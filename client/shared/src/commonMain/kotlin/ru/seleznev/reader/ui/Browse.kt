@@ -1,46 +1,79 @@
 package ru.seleznev.reader.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import ru.seleznev.reader.data.*
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun Feed(
     state: Load<List<Article>>,
+    topRated: Load<List<RankedArticle>>,
     refreshing: Boolean,
     onRefresh: () -> Unit,
     onOpen: (Article) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = modifier) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 22.dp, end = 22.dp, bottom = 16.dp)) {
-            item {
-                Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Mark()
-                    Text("IT Articles", style = MaterialTheme.typography.titleMedium, color = Ink)
-                }
-                Box(Modifier.padding(top = 24.dp, bottom = 20.dp)) {
-                    PageTitle("Лента")
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 22.dp, top = 14.dp, end = 22.dp, bottom = 16.dp)) {
+            val articles = (state as? Load.Data)?.value.orEmpty().associateBy { it.id }
+            val ranked = (topRated as? Load.Data)?.value.orEmpty().mapNotNull { rating ->
+                articles[rating.articleId]?.let { article -> article to rating }
+            }
+            if (ranked.isNotEmpty()) {
+                item(key = "top-rated") {
+                    Text("Лучшие по оценкам", style = MaterialTheme.typography.headlineMedium)
+                    LazyRow(
+                        Modifier.padding(top = 12.dp, bottom = 22.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(ranked, key = { (article, _) -> article.id }) { (article, rating) ->
+                            RankedCard(article, rating) { onOpen(article) }
+                        }
+                    }
+                    Text("Свежие статьи", style = MaterialTheme.typography.headlineMedium)
                 }
             }
-            articleItems(state, "Лента пока пуста", "Опубликуйте первую статью через вкладку «Написать».", onRefresh, onOpen, true)
+            articleItems(state, "Лента пока пуста", "Опубликуйте первую статью кнопкой «Создать статью».", onRefresh, onOpen)
         }
     }
 }
@@ -56,8 +89,8 @@ internal fun SearchPage(
     onOpen: (Article) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var searchText by remember { mutableStateOf(filters.search) }
-    var expanded by remember { mutableStateOf(false) }
+    var searchText by rememberSaveable { mutableStateOf(filters.search) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     fun submit() {
         focus.clearFocus()
@@ -66,10 +99,9 @@ internal fun SearchPage(
 
     LazyColumn(modifier, contentPadding = PaddingValues(horizontal = 22.dp, vertical = 16.dp)) {
         item {
-            PageTitle("Поиск")
             OutlinedTextField(
                 value = searchText, onValueChange = { searchText = it.take(200) },
-                modifier = Modifier.fillMaxWidth().padding(top = 14.dp), label = { Text("Заголовок или текст") },
+                modifier = Modifier.fillMaxWidth(), label = { Text("Заголовок или текст") },
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
                 leadingIcon = { JournalGlyph(Glyph.Search, SecondaryInk) }, singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -86,21 +118,27 @@ internal fun SearchPage(
                 }
                 JournalButton("Найти", ::submit)
             }
-            if (expanded) {
-                when (catalog) {
-                    Load.Loading -> Loading("Загружаем фильтры")
-                    is Load.Failed -> Feedback("Фильтры недоступны", catalog.message, "Повторить", onCatalog)
-                    is Load.Data -> {
-                        LabelPicker("Категория", catalog.value.categories, setOfNotNull(filters.category), { pick ->
-                            focus.clearFocus()
-                            onSearch(filters.copy(search = searchText, category = if (filters.category == pick) null else pick))
-                        })
-                        LabelPicker("Теги", catalog.value.tags, filters.tags, { pick ->
-                            val next = filters.tags.toggled(pick)
-                            if (next.size <= 20) onSearch(filters.copy(search = searchText, tags = next))
-                        })
-                        if (filters.category != null || filters.tags.isNotEmpty()) {
-                            TextButton(onClick = { onSearch(Filters(search = searchText)) }) { Text("Сбросить фильтры") }
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically(tween(190), expandFrom = Alignment.Top) + fadeIn(tween(150)),
+                exit = shrinkVertically(tween(170), shrinkTowards = Alignment.Top) + fadeOut(tween(120)),
+            ) {
+                Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                    when (catalog) {
+                        Load.Loading -> Loading("Загружаем фильтры")
+                        is Load.Failed -> Feedback("Фильтры недоступны", catalog.message, "Повторить", onCatalog)
+                        is Load.Data -> {
+                            LabelPicker("Категория", catalog.value.categories, setOfNotNull(filters.category), { pick ->
+                                focus.clearFocus()
+                                onSearch(filters.copy(search = searchText, category = if (filters.category == pick) null else pick))
+                            })
+                            LabelPicker("Теги", catalog.value.tags, filters.tags, { pick ->
+                                val next = filters.tags.toggled(pick)
+                                if (next.size <= 20) onSearch(filters.copy(search = searchText, tags = next))
+                            })
+                            if (filters.category != null || filters.tags.isNotEmpty()) {
+                                TextButton(onClick = { onSearch(Filters(search = searchText)) }) { Text("Сбросить фильтры") }
+                            }
                         }
                     }
                 }
@@ -121,42 +159,56 @@ private fun androidx.compose.foundation.lazy.LazyListScope.articleItems(
     emptyMessage: String,
     retry: () -> Unit,
     onOpen: (Article) -> Unit,
-    featureFirst: Boolean = false,
 ) {
     when (state) {
         Load.Loading -> item { Loading("Загружаем статьи") }
         is Load.Failed -> item { Feedback("Статьи недоступны", state.message, "Повторить", retry) }
         is Load.Data -> {
             if (state.value.isEmpty()) item { Feedback(emptyTitle, emptyMessage) }
-            else {
-                if (featureFirst) item(key = state.value.first().id) {
-                    ArticleCard(state.value.first(), true, onOpen)
-                }
-                items(if (featureFirst) state.value.drop(1) else state.value, key = { it.id }) {
-                    ArticleCard(it, false, onOpen)
-                }
-            }
+            else items(state.value, key = { it.id }) { ArticleCard(it, onOpen) }
         }
     }
 }
 
 @Composable
-private fun ArticleCard(article: Article, feature: Boolean, onOpen: (Article) -> Unit) {
-    val modifier = Modifier.fillMaxWidth().then(
-        if (feature) Modifier.background(SoftBlue, androidx.compose.foundation.shape.RoundedCornerShape(18.dp))
-        else Modifier,
-    ).clickable(role = Role.Button, onClickLabel = "Открыть статью") { onOpen(article) }
-        .padding(horizontal = if (feature) 17.dp else 0.dp, vertical = 16.dp)
+private fun RankedCard(article: Article, rating: RankedArticle, onOpen: () -> Unit) {
+    val tenths = (rating.average * 10).roundToInt()
+    Column(
+        Modifier.width(220.dp).heightIn(min = 142.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Surface)
+            .clickable(role = Role.Button, onClickLabel = "Открыть статью", onClick = onOpen)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            "★ ${tenths / 10},${tenths % 10} · ${rating.count}",
+            color = Cobalt,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.semantics {
+                contentDescription = "Средняя оценка ${tenths / 10},${tenths % 10} из 5, голосов ${rating.count}"
+            },
+        )
+        Text(article.title, style = MaterialTheme.typography.titleLarge, maxLines = 2,
+            overflow = TextOverflow.Ellipsis, color = Ink)
+        Text(article.category.name, style = MaterialTheme.typography.bodySmall, color = SecondaryInk)
+    }
+}
+
+@Composable
+private fun ArticleCard(article: Article, onOpen: (Article) -> Unit) {
+    val modifier = Modifier.fillMaxWidth()
+        .clickable(role = Role.Button, onClickLabel = "Открыть статью") { onOpen(article) }
+        .padding(vertical = 16.dp)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(article.category.name, color = Cobalt, style = MaterialTheme.typography.labelLarge)
-        Text(article.title, style = if (feature) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
-            color = Ink)
-        Text(article.content.trim().replace(Regex("\\s+"), " "), maxLines = if (feature) 3 else 2, overflow = TextOverflow.Ellipsis,
+        Text(article.title, style = MaterialTheme.typography.titleLarge, color = Ink)
+        Text(article.content.trim().replace(Regex("\\s+"), " "), maxLines = 2, overflow = TextOverflow.Ellipsis,
             color = SecondaryInk, style = MaterialTheme.typography.bodyMedium)
         Text("${article.author.username} · ${article.createdAt.readerDate()}",
             color = SecondaryInk, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
     }
-    if (!feature) HorizontalDivider(color = Rule)
+    HorizontalDivider(color = Rule)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -176,9 +228,13 @@ internal fun Reader(
                 TextButton(onClick = { onEdit(article) }) { Text("Изменить") }
             }
         }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 22.dp, vertical = 22.dp)) {
+        LazyColumn(
+            Modifier.fillMaxSize().clipToBounds().readerOverscrollStretch(),
+            contentPadding = PaddingValues(horizontal = 22.dp, vertical = 22.dp),
+            overscrollEffect = null,
+        ) {
             when (state) {
-                Load.Loading -> item { Loading("Открываем статью") }
+                Load.Loading -> item { ArticleSkeleton() }
                 is Load.Failed -> item { Feedback("Статья недоступна", state.message, "Повторить", onRetry) }
                 is Load.Data -> {
                     val value = state.value
@@ -210,6 +266,67 @@ internal fun Reader(
 }
 
 @Composable
+private fun Modifier.readerOverscrollStretch(): Modifier {
+    val distance = with(LocalDensity.current) { 150.dp.toPx() }
+    var pull by remember { mutableFloatStateOf(0f) }
+    var pivot by remember { mutableFloatStateOf(0f) }
+    val scale by animateFloatAsState(
+        targetValue = 1f + abs(pull / distance) * 0.045f,
+        animationSpec = tween(if (pull == 0f) 170 else 75),
+        label = "Растяжение статьи",
+    )
+    val connection = remember(distance) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.UserInput) return Offset.Zero
+                if (available.y == 0f) {
+                    pull = 0f
+                    return Offset.Zero
+                }
+                pivot = if (available.y > 0f) 0f else 1f
+                pull = (pull + available.y).coerceIn(-distance, distance)
+                return Offset(0f, available.y)
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                pull = 0f
+                return Velocity.Zero
+            }
+        }
+    }
+    return nestedScroll(connection).graphicsLayer {
+        scaleY = scale
+        transformOrigin = TransformOrigin(0.5f, pivot)
+    }
+}
+
+@Composable
+private fun ArticleSkeleton() {
+    Column(
+        Modifier.fillMaxWidth().semantics { contentDescription = "Загружаем статью" },
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        SkeletonLine(0.23f, 13)
+        SkeletonLine(0.91f, 28)
+        SkeletonLine(0.68f, 28)
+        SkeletonLine(0.39f, 12)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(62.dp, 23.dp).background(Rule, RoundedCornerShape(12.dp)))
+            Box(Modifier.size(79.dp, 23.dp).background(Rule, RoundedCornerShape(12.dp)))
+        }
+        HorizontalDivider(Modifier.padding(vertical = 5.dp), color = Rule)
+        for (width in listOf(1f, 0.96f, 0.98f, 0.66f, 0.94f, 0.81f)) {
+            SkeletonLine(width, 15)
+        }
+    }
+}
+
+@Composable
+private fun SkeletonLine(width: Float, height: Int) {
+    Box(Modifier.fillMaxWidth(width).height(height.dp).background(Rule, RoundedCornerShape(6.dp)))
+}
+
+@Composable
 internal fun Profile(
     username: String?,
     mine: Load<List<Article>>,
@@ -218,35 +335,48 @@ internal fun Profile(
     onSignOut: () -> Unit,
     onRetry: () -> Unit,
     onOpen: (Article) -> Unit,
-    onSettings: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(modifier, contentPadding = PaddingValues(horizontal = 22.dp, vertical = 16.dp)) {
         item {
-            PageTitle("Профиль")
-            if (username == null) {
-                Text("Войдите, чтобы публиковать статьи и редактировать свои материалы.",
-                    Modifier.padding(vertical = 12.dp), style = MaterialTheme.typography.bodyLarge, color = SecondaryInk)
-                JournalButton("Войти", onLogin)
-            } else {
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(username, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = onSignOut) { Text("Выйти") }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                color = Surface,
+                border = androidx.compose.foundation.BorderStroke(1.dp, Rule),
+            ) {
+                if (username == null) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Войдите, чтобы публиковать статьи и редактировать свои материалы.",
+                            style = MaterialTheme.typography.bodyLarge, color = SecondaryInk)
+                        JournalButton("Войти", onLogin)
+                    }
+                } else {
+                    Row(
+                        Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier.size(44.dp).background(SoftBlue, RoundedCornerShape(22.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) { JournalGlyph(Glyph.Profile, Cobalt) }
+                        Text(username, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        TextButton(onClick = onSignOut) { Text("Выйти") }
+                    }
                 }
-                Text("Мои статьи", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.headlineMedium)
             }
         }
+
         if (username != null) {
+            item {
+                Text("Мои статьи", Modifier.padding(top = 28.dp, bottom = 10.dp),
+                    style = MaterialTheme.typography.headlineMedium)
+                HorizontalDivider(color = Rule)
+            }
             if (mine is Load.Data && mine.value.isEmpty()) {
                 item { Feedback("Публикаций пока нет", "Первая статья появится здесь после публикации.", "Написать", onWrite) }
             } else articleItems(mine, "", "", onRetry, onOpen)
-        }
-        if (onSettings != null) {
-            item {
-                Spacer(Modifier.height(18.dp))
-                HorizontalDivider(color = Rule)
-                TextButton(onClick = onSettings) { Text("Подключение к серверу") }
-            }
         }
     }
 }

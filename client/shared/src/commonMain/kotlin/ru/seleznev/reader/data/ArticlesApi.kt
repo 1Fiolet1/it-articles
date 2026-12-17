@@ -47,6 +47,8 @@ internal class ArticlesApi(
             if (filters.tags.isNotEmpty()) parameter("tagIds", filters.tags.joinToString(",") { it.id.toString() })
         }.read()
 
+    suspend fun topRated(): List<RankedArticle> = http.get("$root/api/articles/top-rated").read()
+
     suspend fun article(id: Long): Article = http.get("$root/api/articles/$id").read()
 
     suspend fun feedback(id: Long, credentials: Credentials?): ArticleFeedback =

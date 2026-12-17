@@ -1,21 +1,34 @@
 package ru.seleznev.reader.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -25,6 +38,16 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mohamedrejeb.calf.ui.ExperimentalCalfUiApi
+import com.mohamedrejeb.calf.ui.navigation.AdaptiveNavigationBar
+import com.mohamedrejeb.calf.ui.navigation.UIKitTabBarConfiguration
+import com.mohamedrejeb.calf.ui.navigation.UIKitUITabBarItem
+import com.mohamedrejeb.calf.ui.uikit.UIKitImage
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 internal val Paper = Color(0xFFF7F5F0)
 internal val Surface = Color(0xFFFFFDFA)
@@ -61,7 +84,7 @@ internal fun JournalTheme(content: @Composable () -> Unit) {
     )
 }
 
-internal enum class Glyph { Feed, Search, Profile, Pen, Back, Sliders, Check, Chevron }
+internal enum class Glyph { Feed, Search, Profile, Pen, Back, Sliders, Check, Chevron, Plus, Settings }
 
 @Composable
 internal fun JournalGlyph(glyph: Glyph, color: Color, modifier: Modifier = Modifier) {
@@ -121,38 +144,132 @@ internal fun JournalGlyph(glyph: Glyph, color: Color, modifier: Modifier = Modif
                 line(.39f, .28f, .61f, .50f)
                 line(.61f, .50f, .39f, .72f)
             }
+            Glyph.Plus -> {
+                line(.25f, .5f, .75f, .5f)
+                line(.5f, .25f, .5f, .75f)
+            }
+            Glyph.Settings -> {
+                val gear = Path().apply {
+                    for (step in 0 until 32) {
+                        val angle = step * PI / 16
+                        val radius = if (step % 4 in 1..2) .40f else .31f
+                        val tip = point(.5f + cos(angle).toFloat() * radius, .5f + sin(angle).toFloat() * radius)
+                        if (step == 0) moveTo(tip.x, tip.y) else lineTo(tip.x, tip.y)
+                    }
+                    close()
+                }
+                drawPath(gear, color, style = Stroke(stroke))
+                circle(.5f, .5f, .12f)
+            }
         }
     }
 }
 
-internal enum class Tab(val title: String, val glyph: Glyph) {
-    Feed("Лента", Glyph.Feed), Search("Поиск", Glyph.Search), Profile("Профиль", Glyph.Profile)
+internal enum class Tab(val title: String, val glyph: Glyph, val symbol: String) {
+    Feed("Лента", Glyph.Feed, "doc.text"),
+    Search("Поиск", Glyph.Search, "magnifyingglass"),
+    Profile("Профиль", Glyph.Profile, "person.crop.circle"),
+}
+
+@OptIn(ExperimentalCalfUiApi::class)
+@Composable
+internal fun JournalTabs(selected: Tab, onSelect: (Tab) -> Unit) {
+    val items = remember { Tab.entries.map { UIKitUITabBarItem(it.title, UIKitImage.SystemName(it.symbol)) } }
+    AdaptiveNavigationBar(
+        containerColor = Surface,
+        iosItems = items,
+        iosSelectedIndex = selected.ordinal,
+        iosOnItemSelected = { index -> Tab.entries.getOrNull(index)?.let(onSelect) },
+        iosConfiguration = UIKitTabBarConfiguration(selectedItemColor = Cobalt),
+    ) {
+        for (tab in Tab.entries) {
+            NavigationBarItem(
+                selected = selected == tab,
+                onClick = { onSelect(tab) },
+                icon = { JournalGlyph(tab.glyph, LocalContentColor.current) },
+                label = { Text(tab.title) },
+                colors = NavigationBarItemDefaults.colors(indicatorColor = SoftBlue, selectedIconColor = Cobalt),
+            )
+        }
+    }
 }
 
 @Composable
-internal fun JournalTabs(selected: Tab, onSelect: (Tab) -> Unit, onWrite: () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(Surface)) {
-        HorizontalDivider(color = Rule)
-        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Tab.entries.forEach { tab ->
-                val color = if (selected == tab) Cobalt else SecondaryInk
-                Column(
-                    Modifier.weight(1f)
-                        .selectable(selected == tab, role = Role.Tab) { onSelect(tab) }
-                        .heightIn(min = 52.dp).padding(vertical = 3.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    JournalGlyph(tab.glyph, color)
-                    Text(tab.title, style = MaterialTheme.typography.labelMedium, color = color)
+internal fun TabHeader(tab: Tab, onWrite: () -> Unit, onSettings: (() -> Unit)?) {
+    Row(
+        Modifier.fillMaxWidth().background(Paper).padding(horizontal = 22.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            tab.title,
+            Modifier.weight(1f).semantics { heading() },
+            style = MaterialTheme.typography.headlineLarge,
+            color = Ink,
+        )
+        CreateArticleButton(onWrite)
+        if (tab == Tab.Profile && onSettings != null) {
+            var expanded by remember { mutableStateOf(false) }
+            Box {
+                IconButton(
+                    onClick = { expanded = true },
+                    modifier = Modifier.size(44.dp).semantics { contentDescription = "Настройки" },
+                ) { JournalGlyph(Glyph.Settings, Cobalt) }
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    DropdownMenuItem(text = { Text("Подключение к серверу") }, onClick = {
+                        expanded = false
+                        onSettings()
+                    })
                 }
             }
-            TextButton(onClick = onWrite, modifier = Modifier.heightIn(min = 48.dp)) {
-                JournalGlyph(Glyph.Pen, Cobalt, Modifier.padding(end = 4.dp))
-                Text("Написать")
-            }
         }
+    }
+}
+
+@Composable
+private fun CreateArticleButton(onClick: () -> Unit) {
+    val interactions = remember { MutableInteractionSource() }
+    val pressed by interactions.collectIsPressedAsState()
+    var opening by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val openArticle by rememberUpdatedState(onClick)
+    val animationMillis = 100
+    val scale by animateFloatAsState(
+        targetValue = if (pressed || opening) 0.90f else 1f,
+        animationSpec = tween(animationMillis),
+        label = "Размер кнопки создания статьи",
+    )
+    val rotation by animateFloatAsState(
+        targetValue = if (opening) 22f else 0f,
+        animationSpec = tween(animationMillis),
+        label = "Поворот плюса",
+    )
+
+    FilledIconButton(
+        onClick = {
+            if (!opening) {
+                opening = true
+                scope.launch {
+                    delay(animationMillis.toLong())
+                    openArticle()
+                    opening = false
+                }
+            }
+        },
+        modifier = Modifier.size(44.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .semantics { contentDescription = "Создать статью" },
+        shape = CircleShape,
+        interactionSource = interactions,
+    ) {
+        JournalGlyph(
+            Glyph.Plus,
+            MaterialTheme.colorScheme.onPrimary,
+            Modifier.graphicsLayer { rotationZ = rotation },
+        )
     }
 }
 
@@ -186,21 +303,15 @@ internal fun JournalButton(label: String, onClick: () -> Unit, modifier: Modifie
 internal fun JournalChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.heightIn(min = 44.dp)
-            .selectable(selected, role = Role.Checkbox, onClick = onClick)
             .padding(vertical = 4.dp)
-            .background(if (selected) SoftBlue else Surface, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) SoftBlue else Surface)
             .border(1.dp, if (selected) Cobalt else Rule, RoundedCornerShape(14.dp))
+            .selectable(selected, role = Role.Checkbox, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = if (selected) Cobalt else SecondaryInk)
-    }
-}
-
-@Composable
-internal fun Mark() {
-    Box(Modifier.size(34.dp).background(Cobalt, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
-        JournalGlyph(Glyph.Feed, Paper, Modifier.size(21.dp))
     }
 }
 

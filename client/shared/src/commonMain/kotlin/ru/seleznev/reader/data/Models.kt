@@ -65,7 +65,16 @@ internal data class ArticleFeedback(val rating: RatingSummary, val comments: Lis
 internal data class RatingSummary(val average: Double?, val count: Long, val myRating: Int? = null)
 
 @Serializable
-internal data class ArticleComment(val id: Long, val username: String, val body: String, val createdAt: String)
+internal data class RankedArticle(val articleId: Long, val average: Double, val count: Long)
+
+@Serializable
+internal data class ArticleComment(
+    val id: Long,
+    val username: String,
+    val body: String,
+    val createdAt: String,
+    val authorRating: Int? = null,
+)
 
 @Serializable
 internal data class RatingPayload(val stars: Int)

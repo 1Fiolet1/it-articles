@@ -6,7 +6,7 @@ struct ArticlesApp: App {
     var body: some Scene {
         WindowGroup {
             ArticlesRoot()
-                .ignoresSafeArea(.keyboard)
+                .ignoresSafeArea()
                 .preferredColorScheme(.light)
         }
     }

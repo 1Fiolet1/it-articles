@@ -18,24 +18,27 @@ import java.security.Principal
 import java.time.Instant
 
 @RestController
-@RequestMapping("/api/articles/{id}/feedback")
+@RequestMapping("/api/articles")
 class ArticleFeedbackController(
     private val feedback: ArticleFeedbackService,
 ) {
-    @GetMapping
+    @GetMapping("/top-rated")
+    fun topRated(): List<RankedArticle> = feedback.topRated()
+
+    @GetMapping("/{id}/feedback")
     fun get(
         @PathVariable id: Long,
         principal: Principal?,
     ): ArticleFeedback = feedback.get(id, principal?.name)
 
-    @PutMapping("/rating")
+    @PutMapping("/{id}/feedback/rating")
     fun rate(
         @PathVariable id: Long,
         principal: Principal,
         @Valid @RequestBody request: RatingRequest,
     ): RatingSummary = feedback.rate(id, principal.name, request.stars)
 
-    @PostMapping("/comments")
+    @PostMapping("/{id}/feedback/comments")
     @ResponseStatus(HttpStatus.CREATED)
     fun comment(
         @PathVariable id: Long,
@@ -63,9 +66,16 @@ data class RatingSummary(
     val myRating: Int?,
 )
 
+data class RankedArticle(
+    val articleId: Long,
+    val average: Double,
+    val count: Long,
+)
+
 data class ArticleComment(
     val id: Long,
     val username: String,
     val body: String,
     val createdAt: Instant,
+    val authorRating: Int?,
 )
