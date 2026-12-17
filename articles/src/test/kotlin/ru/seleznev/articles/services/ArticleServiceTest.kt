@@ -127,16 +127,25 @@ class ArticleServiceTest {
             article(100).apply {
                 title = "Spring tips"
                 content = "Using Kotlin with Spring"
+                tagIds = mutableSetOf(20L, 21L)
             }
         val newer =
             article(101).apply {
                 title = "Kotlin tips"
-                tagIds = mutableSetOf(21L)
+                tagIds = mutableSetOf(20L, 21L, 22L)
             }
-        val wrongCategory = article(102).apply { categoryId = 11 }
-        val wrongTag = article(103).apply { tagIds = mutableSetOf(22L) }
-        val wrongSearch = article(104).apply { title = "Java" }
-        doReturn(listOf(older, newer, wrongCategory, wrongTag, wrongSearch)).`when`(repository).findAll()
+        val wrongCategory =
+            article(102).apply {
+                categoryId = 11
+                tagIds = mutableSetOf(20L, 21L)
+            }
+        val partialTagMatch = article(103)
+        val wrongSearch =
+            article(104).apply {
+                title = "Java"
+                tagIds = mutableSetOf(20L, 21L)
+            }
+        doReturn(listOf(older, newer, wrongCategory, partialTagMatch, wrongSearch)).`when`(repository).findAll()
 
         val result = service.list(ArticleFilter(search = "KOTLIN", categoryId = 10, tagIds = setOf(20, 21)))
 

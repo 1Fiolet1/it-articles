@@ -1,0 +1,4 @@
+services:
+  app:
+    ports:
+      - "${MOBILE_LAN_IP:?Set MOBILE_LAN_IP to the Mac Wi-Fi address}:${SERVER_PORT:-8080}:8080"

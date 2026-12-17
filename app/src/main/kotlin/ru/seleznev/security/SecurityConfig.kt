@@ -40,7 +40,7 @@ class SecurityConfig {
                     .permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/tags/**")
                     .permitAll()
-                    .requestMatchers(HttpMethod.GET, "/api/articles", "/api/articles/*")
+                    .requestMatchers(HttpMethod.GET, "/api/articles", "/api/articles/*", "/api/articles/*/feedback")
                     .permitAll()
                     .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**")
                     .permitAll()
