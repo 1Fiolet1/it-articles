@@ -20,6 +20,7 @@ internal fun ReaderFeedback(
     articleId: Long,
     api: ArticlesApi,
     credentials: Credentials?,
+    onRated: () -> Unit,
     onLogin: () -> Unit,
 ) {
     var feedback by remember(articleId, credentials) { mutableStateOf<Load<ArticleFeedback>>(Load.Loading) }
@@ -67,7 +68,19 @@ internal fun ReaderFeedback(
                                         scope.launch {
                                             try {
                                                 when (val result = load { api.rate(articleId, credentials, stars) }) {
-                                                    is Load.Data -> feedback = Load.Data(value.copy(rating = result.value))
+                                                    is Load.Data -> {
+                                                        feedback = Load.Data(
+                                                            value.copy(
+                                                                rating = result.value,
+                                                                comments = value.comments.map { comment ->
+                                                                    if (comment.username == credentials.username) {
+                                                                        comment.copy(authorRating = result.value.myRating)
+                                                                    } else comment
+                                                                },
+                                                            ),
+                                                        )
+                                                        onRated()
+                                                    }
                                                     is Load.Failed -> error = result.message
                                                     Load.Loading -> Unit
                                                 }
@@ -128,6 +141,14 @@ internal fun ReaderFeedback(
                         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(comment.username, style = MaterialTheme.typography.titleMedium, color = Ink)
                             Text(comment.body, style = MaterialTheme.typography.bodyLarge, color = Ink)
+                            comment.authorRating?.let { stars ->
+                                Text(
+                                    "★ $stars из 5",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = Cobalt,
+                                    modifier = Modifier.semantics { contentDescription = "Оценка автора комментария: $stars из 5" },
+                                )
+                            }
                         }
                     }
                 }
