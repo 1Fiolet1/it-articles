@@ -10,6 +10,8 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -36,7 +38,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import ru.seleznev.reader.data.*
@@ -52,9 +56,14 @@ internal fun Feed(
     onRefresh: () -> Unit,
     onOpen: (Article) -> Unit,
     modifier: Modifier = Modifier,
+    bottomPadding: Dp = 0.dp,
 ) {
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh, modifier = modifier) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 22.dp, top = 14.dp, end = 22.dp, bottom = 16.dp)) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().clipToBounds().verticalOverscrollStretch(passPullToRefresh = true),
+            contentPadding = PaddingValues(start = 22.dp, top = 14.dp, end = 22.dp, bottom = 16.dp + bottomPadding),
+            overscrollEffect = null,
+        ) {
             val articles = (state as? Load.Data)?.value.orEmpty().associateBy { it.id }
             val ranked = (topRated as? Load.Data)?.value.orEmpty().mapNotNull { rating ->
                 articles[rating.articleId]?.let { article -> article to rating }
@@ -88,6 +97,7 @@ internal fun SearchPage(
     onCatalog: () -> Unit,
     onOpen: (Article) -> Unit,
     modifier: Modifier = Modifier,
+    bottomPadding: Dp = 0.dp,
 ) {
     var searchText by rememberSaveable { mutableStateOf(filters.search) }
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -97,7 +107,7 @@ internal fun SearchPage(
         onSearch(filters.copy(search = searchText))
     }
 
-    LazyColumn(modifier, contentPadding = PaddingValues(horizontal = 22.dp, vertical = 16.dp)) {
+    LazyColumn(modifier, contentPadding = PaddingValues(start = 22.dp, top = 16.dp, end = 22.dp, bottom = 16.dp + bottomPadding)) {
         item {
             OutlinedTextField(
                 value = searchText, onValueChange = { searchText = it.take(200) },
@@ -229,7 +239,7 @@ internal fun Reader(
             }
         }
         LazyColumn(
-            Modifier.fillMaxSize().clipToBounds().readerOverscrollStretch(),
+            Modifier.fillMaxSize().clipToBounds().verticalOverscrollStretch(),
             contentPadding = PaddingValues(horizontal = 22.dp, vertical = 22.dp),
             overscrollEffect = null,
         ) {
@@ -266,16 +276,16 @@ internal fun Reader(
 }
 
 @Composable
-private fun Modifier.readerOverscrollStretch(): Modifier {
+private fun Modifier.verticalOverscrollStretch(passPullToRefresh: Boolean = false): Modifier {
     val distance = with(LocalDensity.current) { 150.dp.toPx() }
     var pull by remember { mutableFloatStateOf(0f) }
     var pivot by remember { mutableFloatStateOf(0f) }
     val scale by animateFloatAsState(
         targetValue = 1f + abs(pull / distance) * 0.045f,
         animationSpec = tween(if (pull == 0f) 170 else 75),
-        label = "Растяжение статьи",
+        label = "Растяжение при прокрутке за край",
     )
-    val connection = remember(distance) {
+    val connection = remember(distance, passPullToRefresh) {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 if (source != NestedScrollSource.UserInput) return Offset.Zero
@@ -285,7 +295,7 @@ private fun Modifier.readerOverscrollStretch(): Modifier {
                 }
                 pivot = if (available.y > 0f) 0f else 1f
                 pull = (pull + available.y).coerceIn(-distance, distance)
-                return Offset(0f, available.y)
+                return if (passPullToRefresh && available.y > 0f) Offset.Zero else Offset(0f, available.y)
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
@@ -336,8 +346,14 @@ internal fun Profile(
     onRetry: () -> Unit,
     onOpen: (Article) -> Unit,
     modifier: Modifier = Modifier,
+    bottomPadding: Dp = 0.dp,
 ) {
-    LazyColumn(modifier, contentPadding = PaddingValues(horizontal = 22.dp, vertical = 16.dp)) {
+    if (username == null) {
+        GuestProfile(onLogin, modifier, bottomPadding)
+        return
+    }
+
+    LazyColumn(modifier, contentPadding = PaddingValues(start = 22.dp, top = 16.dp, end = 22.dp, bottom = 16.dp + bottomPadding)) {
         item {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -345,38 +361,58 @@ internal fun Profile(
                 color = Surface,
                 border = androidx.compose.foundation.BorderStroke(1.dp, Rule),
             ) {
-                if (username == null) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Войдите, чтобы публиковать статьи и редактировать свои материалы.",
-                            style = MaterialTheme.typography.bodyLarge, color = SecondaryInk)
-                        JournalButton("Войти", onLogin)
-                    }
-                } else {
-                    Row(
-                        Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            Modifier.size(44.dp).background(SoftBlue, RoundedCornerShape(22.dp)),
-                            contentAlignment = Alignment.Center,
-                        ) { JournalGlyph(Glyph.Profile, Cobalt) }
-                        Text(username, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                        TextButton(onClick = onSignOut) { Text("Выйти") }
-                    }
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier.size(44.dp).background(SoftBlue, RoundedCornerShape(22.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) { JournalGlyph(Glyph.Profile, Cobalt) }
+                    Text(username, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    TextButton(onClick = onSignOut) { Text("Выйти") }
                 }
             }
         }
 
-        if (username != null) {
-            item {
-                Text("Мои статьи", Modifier.padding(top = 28.dp, bottom = 10.dp),
-                    style = MaterialTheme.typography.headlineMedium)
-                HorizontalDivider(color = Rule)
+        item {
+            Text("Мои статьи", Modifier.padding(top = 28.dp, bottom = 10.dp),
+                style = MaterialTheme.typography.headlineMedium)
+            HorizontalDivider(color = Rule)
+        }
+        if (mine is Load.Data && mine.value.isEmpty()) {
+            item { Feedback("Публикаций пока нет", "Первая статья появится здесь после публикации.", "Написать", onWrite) }
+        } else articleItems(mine, "", "", onRetry, onOpen)
+    }
+}
+
+@Composable
+private fun GuestProfile(onLogin: () -> Unit, modifier: Modifier, bottomPadding: Dp) {
+    BoxWithConstraints(
+        modifier.padding(start = 22.dp, top = 16.dp, end = 22.dp, bottom = 16.dp + bottomPadding),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth()
+                .verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
+        ) {
+            Button(
+                onClick = onLogin,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 68.dp),
+                shape = RoundedCornerShape(20.dp),
+            ) {
+                Text("Войти", style = MaterialTheme.typography.titleLarge)
             }
-            if (mine is Load.Data && mine.value.isEmpty()) {
-                item { Feedback("Публикаций пока нет", "Первая статья появится здесь после публикации.", "Написать", onWrite) }
-            } else articleItems(mine, "", "", onRetry, onOpen)
+            Text(
+                "Войдите, чтобы публиковать статьи и редактировать свои материалы.",
+                modifier = Modifier.widthIn(max = 320.dp),
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.bodyMedium,
+                color = SecondaryInk,
+            )
         }
     }
 }

@@ -249,6 +249,33 @@ internal fun AccountForm(api: ArticlesApi, onBack: () -> Unit, onSuccess: (Crede
 }
 
 @Composable
+internal fun ProfileSettings(onBack: () -> Unit, onServerSettings: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        JournalHeader("Настройки", onBack)
+        OutlinedCard(
+            onClick = onServerSettings,
+            modifier = Modifier.fillMaxWidth().padding(22.dp),
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.outlinedCardColors(containerColor = Surface),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Rule),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Подключение к серверу",
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                JournalGlyph(Glyph.Chevron, Cobalt)
+            }
+        }
+    }
+}
+
+@Composable
 internal fun ServerSettings(currentUrl: String, onBack: () -> Unit, onSave: (String) -> Unit) {
     var address by remember(currentUrl) { mutableStateOf(currentUrl) }
     var invalid by remember { mutableStateOf(false) }
