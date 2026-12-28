@@ -11,3 +11,8 @@
 tests/
 README.md
 compose.yaml
+
+client/
+compose.mobile.yaml
+screens/
+USE_CASES.md

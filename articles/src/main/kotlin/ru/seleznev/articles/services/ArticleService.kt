@@ -62,7 +62,7 @@ class ArticleService(
                 }.filter { article ->
                     filter.categoryId == null || article.categoryId == filter.categoryId
                 }.filter { article ->
-                    filter.tagIds.isEmpty() || article.tagIds.any { it in filter.tagIds }
+                    article.tagIds.containsAll(filter.tagIds)
                 }.sortedByDescending { it.createdAt }
                 .toList()
         return enrichAll(articles)
